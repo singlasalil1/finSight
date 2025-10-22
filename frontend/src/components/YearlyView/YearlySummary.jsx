@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getYearlySummary, getAvailableYears } from '../../services/api';
 import { formatCurrency, formatMonthYear } from '../../utils/formatters';
 import Charts from './Charts';
+import IncomeInvestmentYearly from './IncomeInvestmentYearly';
 
 const YearlySummary = () => {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
@@ -108,6 +109,9 @@ const YearlySummary = () => {
 
       {/* Charts */}
       {summary && <Charts summary={summary} />}
+
+      {/* Income & Investment Yearly Analysis */}
+      <IncomeInvestmentYearly selectedYear={selectedYear} />
 
       {/* Top Recipients */}
       {summary?.top_recipients && summary.top_recipients.length > 0 && (

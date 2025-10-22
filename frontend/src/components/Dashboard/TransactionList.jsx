@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
-import { ArrowUpCircle, ArrowDownCircle, ArrowUpDown, Phone } from 'lucide-react';
+import { ArrowUpCircle, ArrowDownCircle, ArrowUpDown, Phone, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const TransactionList = ({ transactions, loading }) => {
   const [sortField, setSortField] = useState('date');
   const [sortDirection, setSortDirection] = useState('desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
 
   if (loading) {
     return (
@@ -63,6 +65,19 @@ const TransactionList = ({ transactions, loading }) => {
       setSortField(field);
       setSortDirection('desc');
     }
+    setCurrentPage(1); // Reset to first page when sorting
+  };
+
+  // Calculate pagination
+  const totalPages = Math.ceil(sortedTransactions.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedTransactions = sortedTransactions.slice(startIndex, endIndex);
+
+  const handlePageChange = (newPage) => {
+    setCurrentPage(newPage);
+    // Scroll to top of table
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const SortableHeader = ({ field, children, align = 'left' }) => (
@@ -84,9 +99,16 @@ const TransactionList = ({ transactions, loading }) => {
 
   return (
     <div className="card">
-      <h3 className="text-xl font-semibold mb-4">
-        Transactions ({transactions.length})
-      </h3>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-xl font-semibold">
+          Transactions ({sortedTransactions.length})
+        </h3>
+        {totalPages > 1 && (
+          <div className="text-sm text-gray-600">
+            Showing {startIndex + 1}-{Math.min(endIndex, sortedTransactions.length)} of {sortedTransactions.length}
+          </div>
+        )}
+      </div>
 
       <div className="overflow-auto max-h-[600px] relative">
         <table className="w-full table-fixed">
@@ -113,7 +135,7 @@ const TransactionList = ({ transactions, loading }) => {
             </tr>
           </thead>
           <tbody>
-            {sortedTransactions.map((transaction) => (
+            {paginatedTransactions.map((transaction) => (
               <tr
                 key={transaction.id}
                 className="border-b hover:bg-gray-50 transition-colors group"
@@ -171,6 +193,73 @@ const TransactionList = ({ transactions, loading }) => {
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-between border-t pt-4">
+          <div className="text-sm text-gray-600">
+            Page {currentPage} of {totalPages}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
+              className={`px-3 py-2 rounded-lg flex items-center gap-1 text-sm ${
+                currentPage === 1
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              }`}
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </button>
+
+            {/* Page numbers */}
+            <div className="flex items-center gap-1">
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 3) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = currentPage - 2 + i;
+                }
+
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => handlePageChange(pageNum)}
+                    className={`px-3 py-2 rounded-lg text-sm ${
+                      currentPage === pageNum
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className={`px-3 py-2 rounded-lg flex items-center gap-1 text-sm ${
+                currentPage === totalPages
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                  : 'bg-blue-600 text-white hover:bg-blue-700'
+              }`}
+            >
+              Next
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

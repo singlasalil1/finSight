@@ -10,6 +10,7 @@ const Sidebar = () => {
     { path: '/transactions', icon: TrendingUp, label: 'Transactions' },
     { path: '/people', icon: Users, label: 'People' },
     { path: '/yearly', icon: Calendar, label: 'Yearly View' },
+    { path: '/settings', icon: Settings, label: 'Settings' },
   ];
 
   return (

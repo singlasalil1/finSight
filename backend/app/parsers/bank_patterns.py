@@ -1,5 +1,6 @@
 import re
-from typing import Dict, List, Pattern
+from typing import Dict, List, Pattern, Optional
+from fuzzywuzzy import fuzz
 
 # Bank identification patterns
 BANK_PATTERNS = {
@@ -74,6 +75,87 @@ KNOWN_MERCHANTS = [
     "zerodha", "groww", "upstox", "cred", "razorpay",
 ]
 
+# Vendor normalization rules - exact mappings
+VENDOR_NORMALIZATION_MAP = {
+    # PhonePe variations
+    "phonepe": "PhonePe",
+    "phone pe": "PhonePe",
+    "phonpe": "PhonePe",
+
+    # Swiggy variations
+    "swiggy": "Swiggy",
+    "swigy": "Swiggy",
+    "swiggyorder": "Swiggy",
+    "swiggy food": "Swiggy",
+
+    # Zomato variations
+    "zomato": "Zomato",
+    "zomatoonline": "Zomato",
+    "zomatoonlineorder": "Zomato",
+    "zomato payment": "Zomato",
+
+    # Paytm variations
+    "paytm": "Paytm",
+    "paytmaddm": "Paytm",
+    "paytmairl": "Paytm",
+    "paytm wallet": "Paytm",
+
+    # Amazon variations
+    "amazon": "Amazon",
+    "amazon purchase": "Amazon",
+    "amazonpay": "Amazon",
+
+    # Groww variations
+    "groww": "Groww",
+    "grow": "Groww",
+
+    # UPI generic
+    "upi": "UPI Payment",
+    "upitransfer": "UPI Payment",
+    "upi transfer": "UPI Payment",
+
+    # Google Pay
+    "googlepay": "Google Pay",
+    "google pay": "Google Pay",
+    "gpay": "Google Pay",
+
+    # Uber
+    "uber": "Uber",
+    "uber india": "Uber",
+
+    # Ola
+    "ola": "Ola",
+    "ola cabs": "Ola",
+
+    # Rapido
+    "rapido": "Rapido",
+    "rapidorecharge": "Rapido",
+    "rapidorechargewallet": "Rapido",
+
+    # Flipkart
+    "flipkart": "Flipkart",
+    "flipkart india": "Flipkart",
+
+    # Generic payment types
+    "merchant": "Merchant Payment",
+    "merchant inc": "Merchant Payment",
+    "verified merchant": "Merchant Payment",
+
+    # ATM/Charges
+    "charge": "Service Charge",
+    "charges": "Service Charge",
+}
+
+# Categories for generic grouping
+VENDOR_CATEGORIES = {
+    "Food Delivery": ["swiggy", "zomato", "uber eats", "dunzo"],
+    "Transport": ["uber", "ola", "rapido"],
+    "E-commerce": ["amazon", "flipkart", "myntra", "ajio"],
+    "Payments": ["phonepe", "paytm", "googlepay", "google pay", "upi payment"],
+    "Investments": ["groww", "zerodha", "upstox"],
+    "Entertainment": ["netflix", "spotify", "hotstar", "prime", "bookmyshow"],
+}
+
 # Category keyword mapping
 CATEGORY_KEYWORDS = {
     "Food & Dining": [
@@ -136,6 +218,58 @@ def identify_bank(text: str) -> str:
     return "UNKNOWN"
 
 
+def normalize_vendor_name(vendor_name: Optional[str]) -> Optional[str]:
+    """
+    Normalize vendor name using fuzzy matching and predefined rules.
+    Groups similar vendor names together (e.g., PhonePe, phonepe, Phonepe -> PhonePe)
+    """
+    if not vendor_name:
+        return None
+
+    # Clean the vendor name
+    cleaned = vendor_name.strip()
+
+    # Check exact match in normalization map (case-insensitive)
+    cleaned_lower = cleaned.lower()
+    if cleaned_lower in VENDOR_NORMALIZATION_MAP:
+        return VENDOR_NORMALIZATION_MAP[cleaned_lower]
+
+    # Remove common suffixes/prefixes for matching
+    cleaned_for_matching = re.sub(r'\s+(payment|order|wallet|transfer|india|inc\.?|pvt\.?|ltd\.?)$', '', cleaned_lower, flags=re.IGNORECASE)
+
+    # Check if cleaned version matches
+    if cleaned_for_matching in VENDOR_NORMALIZATION_MAP:
+        return VENDOR_NORMALIZATION_MAP[cleaned_for_matching]
+
+    # Fuzzy match against known vendors
+    best_match = None
+    best_score = 0
+    threshold = 85  # Similarity threshold
+
+    for normalized_vendor in set(VENDOR_NORMALIZATION_MAP.values()):
+        # Use token sort ratio for better matching (ignores word order)
+        score = fuzz.token_sort_ratio(cleaned_lower, normalized_vendor.lower())
+
+        if score > best_score and score >= threshold:
+            best_score = score
+            best_match = normalized_vendor
+
+    if best_match:
+        return best_match
+
+    # If no fuzzy match, check for partial matches in known merchants
+    for merchant in KNOWN_MERCHANTS:
+        if merchant in cleaned_lower or cleaned_lower in merchant:
+            # Find the normalized version
+            if merchant in VENDOR_NORMALIZATION_MAP:
+                return VENDOR_NORMALIZATION_MAP[merchant]
+            # Return title case if not in map
+            return merchant.capitalize()
+
+    # Return original with proper title casing if no match found
+    return cleaned.title()
+
+
 def extract_person_name(description: str) -> str:
     """
     Extract person/vendor name from transaction description.
@@ -154,8 +288,8 @@ def extract_person_name(description: str) -> str:
         # Use word boundary check to avoid false matches like "cred" in "credit"
         pattern = r'\b' + re.escape(merchant) + r'\b'
         if re.search(pattern, desc_lower):
-            # Return the merchant with proper capitalization
-            return merchant.capitalize()
+            # Return the merchant with proper capitalization and normalization
+            return normalize_vendor_name(merchant)
 
     # Try pattern-based extraction
     for pattern in PERSON_EXTRACTION_PATTERNS:
@@ -203,9 +337,9 @@ def extract_person_name(description: str) -> str:
             if name.isupper() or name.islower():
                 name = name.title()
 
-            # Return if valid
+            # Return if valid, normalized
             if len(name) >= 2:
-                return name.strip()
+                return normalize_vendor_name(name.strip())
 
     # If no pattern matched, try to extract from common structures
     # Look for "TRANSFER/number/Name" pattern
@@ -214,7 +348,7 @@ def extract_person_name(description: str) -> str:
         name = transfer_match.group(1).strip()
         name = re.sub(r'\s+', ' ', name)
         if len(name) > 2 and not name.isdigit():
-            return name.title()
+            return normalize_vendor_name(name.title())
 
     return None
 

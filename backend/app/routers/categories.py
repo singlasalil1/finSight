@@ -1,16 +1,36 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+from pydantic import BaseModel
 from ..database import get_db
 from ..models import Category
+
+
+class CategoryCreate(BaseModel):
+    name: str
+    keywords: List[str] = []
+    color: str = "#3B82F6"
+    type: str = "GENERAL"
+
+
+class CategoryUpdate(BaseModel):
+    name: str = None
+    keywords: List[str] = None
+    color: str = None
+    type: str = None
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
 
 
 @router.get("/")
-def get_categories(db: Session = Depends(get_db)):
-    """Get all categories."""
-    categories = db.query(Category).order_by(Category.name).all()
+def get_categories(type: str = None, db: Session = Depends(get_db)):
+    """Get all categories, optionally filtered by type (INCOME, INVESTMENT, GENERAL)."""
+    query = db.query(Category)
+
+    if type:
+        query = query.filter(Category.type == type.upper())
+
+    categories = query.order_by(Category.name).all()
 
     return {
         "categories": [
@@ -19,6 +39,7 @@ def get_categories(db: Session = Depends(get_db)):
                 "name": c.name,
                 "color": c.color,
                 "keywords": c.keywords,
+                "type": c.type,
             }
             for c in categories
         ]
@@ -38,24 +59,36 @@ def get_category(category_id: int, db: Session = Depends(get_db)):
         "name": category.name,
         "color": category.color,
         "keywords": category.keywords,
+        "type": category.type,
     }
 
 
 @router.post("/")
 def create_category(
-    name: str,
-    keywords: List[str] = [],
-    color: str = "#3B82F6",
+    category_data: CategoryCreate,
     db: Session = Depends(get_db),
 ):
-    """Create a new category."""
+    """Create a new category (income source, investment platform, or general)."""
+
+    # Validate type
+    valid_types = ["INCOME", "INVESTMENT", "GENERAL"]
+    if category_data.type.upper() not in valid_types:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid category type. Must be one of: {', '.join(valid_types)}"
+        )
 
     # Check if category already exists
-    existing = db.query(Category).filter(Category.name == name).first()
+    existing = db.query(Category).filter(Category.name == category_data.name).first()
     if existing:
         raise HTTPException(status_code=400, detail="Category already exists")
 
-    category = Category(name=name, keywords=keywords, color=color)
+    category = Category(
+        name=category_data.name,
+        keywords=category_data.keywords,
+        color=category_data.color,
+        type=category_data.type.upper()
+    )
     db.add(category)
     db.commit()
     db.refresh(category)
@@ -65,15 +98,14 @@ def create_category(
         "name": category.name,
         "color": category.color,
         "keywords": category.keywords,
+        "type": category.type,
     }
 
 
 @router.patch("/{category_id}")
 def update_category(
     category_id: int,
-    name: str = None,
-    keywords: List[str] = None,
-    color: str = None,
+    category_data: CategoryUpdate,
     db: Session = Depends(get_db),
 ):
     """Update a category."""
@@ -82,12 +114,20 @@ def update_category(
     if not category:
         raise HTTPException(status_code=404, detail="Category not found")
 
-    if name:
-        category.name = name
-    if keywords is not None:
-        category.keywords = keywords
-    if color:
-        category.color = color
+    if category_data.name:
+        category.name = category_data.name
+    if category_data.keywords is not None:
+        category.keywords = category_data.keywords
+    if category_data.color:
+        category.color = category_data.color
+    if category_data.type:
+        valid_types = ["INCOME", "INVESTMENT", "GENERAL"]
+        if category_data.type.upper() not in valid_types:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid category type. Must be one of: {', '.join(valid_types)}"
+            )
+        category.type = category_data.type.upper()
 
     db.commit()
     db.refresh(category)
@@ -97,6 +137,7 @@ def update_category(
         "name": category.name,
         "color": category.color,
         "keywords": category.keywords,
+        "type": category.type,
     }
 
 

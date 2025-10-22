@@ -75,6 +75,7 @@ class AnalyticsService:
             self.db.query(
                 Category.name,
                 func.sum(Transaction.amount).label("total_amount"),
+                func.count(Transaction.id).label("transaction_count"),
             )
             .join(Transaction)
             .filter(
@@ -88,8 +89,8 @@ class AnalyticsService:
         )
 
         top_categories_list = [
-            {"name": name, "amount": float(amount)}
-            for name, amount in top_categories
+            {"name": name, "amount": float(amount), "transaction_count": count}
+            for name, amount, count in top_categories
         ]
 
         return YearlySummary(

@@ -5,6 +5,7 @@ import Upload from './pages/Upload';
 import Transactions from './pages/Transactions';
 import PersonView from './pages/PersonView';
 import YearlyView from './pages/YearlyView';
+import Settings from './pages/Settings';
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/people" element={<PersonView />} />
           <Route path="/yearly" element={<YearlyView />} />
+          <Route path="/settings" element={<Settings />} />
         </Routes>
       </div>
     </Router>

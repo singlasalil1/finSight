@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getDashboard, getTransactions } from '../services/api';
 import Header from '../components/Layout/Header';
 import SummaryCards from '../components/Dashboard/SummaryCards';
+import IncomeInvestmentCards from '../components/Dashboard/IncomeInvestmentCards';
 import FilterBar from '../components/Dashboard/FilterBar';
 import TransactionList from '../components/Dashboard/TransactionList';
 
@@ -53,6 +54,8 @@ const Dashboard = () => {
 
       <div className="p-8 space-y-6">
         <SummaryCards summary={summary} />
+
+        <IncomeInvestmentCards />
 
         <FilterBar
           filters={filters}
